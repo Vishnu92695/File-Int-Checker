@@ -1,0 +1,71 @@
+﻿{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}File Integrity Checker{% endblock %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #f6f8fb; }
+    .brand-mark { font-weight: 700; letter-spacing: .2px; }
+    .hash-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: .9rem; word-break: break-all; }
+    .card { border: 1px solid #e7ebf0; box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+    .stat-card .value { font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
+    .stat-card .label { color: #667085; font-size: .9rem; }
+    .table td, .table th { vertical-align: middle; }
+    .small-muted { color: #667085; font-size: .875rem; }
+    .file-icon { width: 38px; height: 38px; border-radius: 10px; background: #eef4ff; color: #3b5ccc; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; margin-right: .75rem; flex: 0 0 auto; }
+    .empty-state { padding: 3rem 1rem; text-align: center; color: #667085; }
+    .empty-state .title { color: #1f2937; font-weight: 600; font-size: 1.1rem; margin-bottom: .25rem; }
+    footer { color: #667085; font-size: .85rem; padding: 2rem 0 1.5rem; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg bg-white border-bottom mb-4">
+  <div class="container">
+    <a class="navbar-brand brand-mark" href="{% url 'checker:index' %}">
+      <span style="color:#2f5ae0;">&#9670;</span> File Integrity Checker
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMain">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navMain">
+      <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+        <li class="nav-item"><a class="nav-link" href="{% url 'checker:index' %}">Dashboard</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'checker:add' %}">Add file</a></li>
+        <li class="nav-item"><a class="nav-link" href="/admin/" target="_blank">Admin</a></li>
+      </ul>
+      <form class="d-flex" method="post" action="{% url 'checker:check_all' %}">
+        {% csrf_token %}
+        <button class="btn btn-outline-primary btn-sm" type="submit">Check all files</button>
+      </form>
+    </div>
+  </div>
+</nav>
+
+<main class="container pb-4">
+  {% if messages %}
+    <div class="mb-3">
+      {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="container">
+  <div class="d-flex justify-content-between flex-wrap gap-2 border-top pt-3">
+    <div>File Integrity Checker &middot; Hash-based change detection</div>
+    <div>Built with Django</div>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

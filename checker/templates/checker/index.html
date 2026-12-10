@@ -1,0 +1,179 @@
+﻿{% extends "checker/base.html" %}
+{% load checker_extras %}
+
+{% block title %}Dashboard · File Integrity Checker{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Dashboard</h1>
+    <p class="text-muted mb-0">Track files and detect changes using cryptographic hashes.</p>
+  </div>
+  <div>
+    <a href="{% url 'checker:add' %}" class="btn btn-primary">+ Add file</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md">
+    <div class="card stat-card"><div class="card-body">
+      <div class="value">{{ counts.total }}</div>
+      <div class="label">Tracked files</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md">
+    <div class="card stat-card"><div class="card-body">
+      <div class="value text-success">{{ counts.unchanged }}</div>
+      <div class="label">Unchanged</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md">
+    <div class="card stat-card"><div class="card-body">
+      <div class="value text-danger">{{ counts.changed }}</div>
+      <div class="label">Changed</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md">
+    <div class="card stat-card"><div class="card-body">
+      <div class="value text-warning">{{ counts.missing }}</div>
+      <div class="label">Missing</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md">
+    <div class="card stat-card"><div class="card-body">
+      <div class="value text-secondary">{{ counts.never }}</div>
+      <div class="label">Never checked</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-6">
+        <label class="form-label">Search</label>
+        <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Search by name, path, or notes...">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Status</label>
+        <select name="status" class="form-select">
+          <option value="">All statuses</option>
+          {% for value, label in status_choices %}
+            <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-outline-primary w-100">Filter</button>
+        <a href="{% url 'checker:index' %}" class="btn btn-outline-secondary">Clear</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+    <span class="fw-semibold">Tracked files</span>
+    <span class="small-muted">{{ files|length }} shown</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>File</th>
+          <th>Algorithm</th>
+          <th>Baseline hash</th>
+          <th>Status</th>
+          <th>Last checked</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in files %}
+          <tr>
+            <td>
+              <div class="d-flex align-items-center">
+                <div class="file-icon">&#128196;</div>
+                <div>
+                  <a href="{% url 'checker:detail' f.pk %}" class="fw-semibold text-decoration-none">{{ f.name }}</a>
+                  <div class="small-muted">
+                    {% if f.source_path %}
+                      <span title="{{ f.source_path }}">{{ f.source_path|truncatechars:60 }}</span>
+                    {% elif f.original_filename %}
+                      {{ f.original_filename }}
+                    {% else %}
+                      Stored / manual baseline
+                    {% endif %}
+                    &middot; {{ f.size_display }}
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td><span class="badge text-bg-light border">{{ f.get_algorithm_display }}</span></td>
+            <td><span class="hash-mono" title="{{ f.baseline_hash }}">{{ f.baseline_hash|short_hash:20 }}</span></td>
+            <td>
+              <span class="badge text-bg-{{ f.status|status_badge }}">{{ f.get_status_display }}</span>
+              {% if f.status == 'changed' and f.last_hash %}
+                <div class="small-muted mt-1">Current: <span class="hash-mono">{{ f.last_hash|short_hash:16 }}</span></div>
+              {% endif %}
+            </td>
+            <td class="small-muted">{{ f.last_checked_display }}</td>
+            <td class="text-end">
+              <div class="d-inline-flex gap-1">
+                <a href="{% url 'checker:detail' f.pk %}" class="btn btn-sm btn-outline-secondary">View</a>
+                <form method="post" action="{% url 'checker:check' f.pk %}" class="d-inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="auto">
+                  <button type="submit" class="btn btn-sm btn-outline-primary">Check</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6">
+              <div class="empty-state">
+                <div class="title">No files tracked yet</div>
+                <p class="mb-3">Add a file to store its baseline hash and detect future changes.</p>
+                <a href="{% url 'checker:add' %}" class="btn btn-primary">Add your first file</a>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header bg-white">
+    <span class="fw-semibold">Recent checks</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>When</th>
+          <th>File</th>
+          <th>Result</th>
+          <th>Source</th>
+          <th>Observed hash</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in recent_checks %}
+          <tr>
+            <td class="small-muted">{{ c.checked_at|date:"Y-m-d H:i:s" }}</td>
+            <td><a href="{% url 'checker:detail' c.tracked_file.pk %}" class="text-decoration-none">{{ c.tracked_file.name }}</a></td>
+            <td><span class="badge text-bg-{{ c.result|result_badge }}">{{ c.get_result_display }}</span></td>
+            <td class="small-muted">{{ c.source|truncatechars:40 }}</td>
+            <td><span class="hash-mono">{{ c.observed_hash|short_hash:20 }}</span></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="text-muted p-3">No checks yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

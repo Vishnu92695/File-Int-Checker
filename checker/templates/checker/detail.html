@@ -1,0 +1,224 @@
+﻿{% extends "checker/base.html" %}
+{% load checker_extras %}
+
+{% block title %}{{ tracked.name }} · File Integrity Checker{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <a href="{% url 'checker:index' %}" class="text-decoration-none">&larr; Back to dashboard</a>
+</div>
+
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+  <div>
+    <div class="d-flex align-items-center gap-2 mb-1">
+      <h1 class="h3 mb-0">{{ tracked.name }}</h1>
+      <span class="badge text-bg-{{ tracked.status|status_badge }}">{{ tracked.get_status_display }}</span>
+    </div>
+    <p class="text-muted mb-0">
+      {{ tracked.get_algorithm_display }} &middot; {{ tracked.size_display }}
+      {% if tracked.original_filename %}&middot; {{ tracked.original_filename }}{% endif %}
+    </p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <form method="post" action="{% url 'checker:check' tracked.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="auto">
+      <button type="submit" class="btn btn-primary">Check now</button>
+    </form>
+    <form method="post" action="{% url 'checker:delete' tracked.pk %}" onsubmit="return confirm('Delete this tracked file and its check history? This cannot be undone.');">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-outline-danger">Delete</button>
+    </form>
+  </div>
+</div>
+
+{% if tracked.status == 'changed' %}
+  <div class="alert alert-danger">
+    <strong>Integrity check failed.</strong> The current hash does not match the baseline. This means the file content has changed (or a different file was compared).
+  </div>
+{% elif tracked.status == 'missing' %}
+  <div class="alert alert-warning">
+    <strong>File missing.</strong> The monitored source file could not be found at its path.
+  </div>
+{% elif tracked.status == 'unchanged' %}
+  <div class="alert alert-success">
+    <strong>Integrity verified.</strong> The current hash matches the stored baseline.
+  </div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card mb-4">
+      <div class="card-header bg-white fw-semibold">Baseline &amp; status</div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-sm-4 text-muted">Algorithm</dt>
+          <dd class="col-sm-8">{{ tracked.get_algorithm_display }} (<code>{{ tracked.algorithm }}</code>)</dd>
+
+          <dt class="col-sm-4 text-muted">Baseline hash</dt>
+          <dd class="col-sm-8"><span class="hash-mono">{{ tracked.baseline_hash }}</span></dd>
+
+          <dt class="col-sm-4 text-muted">Last observed hash</dt>
+          <dd class="col-sm-8">
+            {% if tracked.last_hash %}
+              <span class="hash-mono">{{ tracked.last_hash }}</span>
+              {% if tracked.last_hash|lower == tracked.baseline_hash|lower %}
+                <span class="badge text-bg-success ms-1">matches</span>
+              {% else %}
+                <span class="badge text-bg-danger ms-1">mismatch</span>
+              {% endif %}
+            {% else %}
+              <span class="text-muted">-</span>
+            {% endif %}
+          </dd>
+
+          <dt class="col-sm-4 text-muted">File size (baseline)</dt>
+          <dd class="col-sm-8">{{ tracked.size_display }} {% if tracked.size_bytes %}<span class="text-muted">({{ tracked.size_bytes }} bytes)</span>{% endif %}</dd>
+
+          <dt class="col-sm-4 text-muted">Last checked size</dt>
+          <dd class="col-sm-8">{% if tracked.last_checked_size != None %}{{ tracked.last_checked_size }} bytes{% else %}<span class="text-muted">-</span>{% endif %}</dd>
+
+          <dt class="col-sm-4 text-muted">Last checked</dt>
+          <dd class="col-sm-8">{{ tracked.last_checked_display }}</dd>
+
+          <dt class="col-sm-4 text-muted">Source path</dt>
+          <dd class="col-sm-8">
+            {% if tracked.source_path %}
+              <span class="hash-mono">{{ tracked.source_path }}</span>
+              {% if source_exists is True %}
+                <div class="small text-success mt-1">File exists on disk{% if source_size_display %} ({{ source_size_display }}){% endif %}.</div>
+              {% elif source_exists is False %}
+                <div class="small text-danger mt-1">File not found at this path.</div>
+              {% endif %}
+            {% else %}
+              <span class="text-muted">None (not monitoring a disk path)</span>
+            {% endif %}
+          </dd>
+
+          <dt class="col-sm-4 text-muted">Stored baseline copy</dt>
+          <dd class="col-sm-8">
+            {% if tracked.stored_file %}
+              <span class="text-success">Yes</span>
+              <span class="small-muted">({{ tracked.original_filename }})</span>
+            {% else %}
+              <span class="text-muted">No stored copy</span>
+            {% endif %}
+          </dd>
+
+          <dt class="col-sm-4 text-muted">Notes</dt>
+          <dd class="col-sm-8">{% if tracked.notes %}{{ tracked.notes|linebreaksbr }}{% else %}<span class="text-muted">-</span>{% endif %}</dd>
+
+          <dt class="col-sm-4 text-muted">Created</dt>
+          <dd class="col-sm-8 small-muted">{{ tracked.created_at|date:"Y-m-d H:i:s" }}</dd>
+
+          <dt class="col-sm-4 text-muted">Updated</dt>
+          <dd class="col-sm-8 small-muted mb-0">{{ tracked.updated_at|date:"Y-m-d H:i:s" }}</dd>
+        </dl>
+        {% if tracked.last_error %}
+          <div class="alert alert-warning mt-3 mb-0">
+            <strong>Last error:</strong> {{ tracked.last_error }}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header bg-white fw-semibold">Check history</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>When</th>
+              <th>Result</th>
+              <th>Source</th>
+              <th>Observed hash</th>
+              <th>Message</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in checks %}
+              <tr>
+                <td class="small-muted text-nowrap">{{ c.checked_at|date:"Y-m-d H:i:s" }}</td>
+                <td><span class="badge text-bg-{{ c.result|result_badge }}">{{ c.get_result_display }}</span></td>
+                <td class="small-muted">{{ c.source|truncatechars:40 }}</td>
+                <td>
+                  {% if c.observed_hash %}
+                    <span class="hash-mono" title="{{ c.observed_hash }}">{{ c.observed_hash|short_hash:20 }}</span>
+                  {% else %}
+                    <span class="text-muted">-</span>
+                  {% endif %}
+                </td>
+                <td class="small-muted">{{ c.message|truncatechars:90 }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="p-3 text-muted">No checks recorded yet. Run a check to see results here.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card mb-4">
+      <div class="card-header bg-white fw-semibold">Verify by uploading a file</div>
+      <div class="card-body">
+        <p class="small-muted">Upload a file to compare its hash against the stored baseline. The uploaded file is <strong>not</strong> saved.</p>
+        <form method="post" action="{% url 'checker:check' tracked.pk %}" enctype="multipart/form-data">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="upload">
+          <div class="mb-3">
+            {{ check_upload_form.file }}
+          </div>
+          <button type="submit" class="btn btn-outline-primary w-100">Compare uploaded file</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-header bg-white fw-semibold">Other check options</div>
+      <div class="card-body d-grid gap-2">
+        <form method="post" action="{% url 'checker:check' tracked.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="auto">
+          <button type="submit" class="btn btn-outline-secondary w-100">Check automatically (source path / stored copy)</button>
+        </form>
+        {% if tracked.has_stored_file %}
+        <form method="post" action="{% url 'checker:check' tracked.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="stored">
+          <button type="submit" class="btn btn-outline-secondary w-100">Verify stored baseline copy</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card border-warning">
+      <div class="card-header bg-white fw-semibold">Rebaseline</div>
+      <div class="card-body">
+        <p class="small-muted">If the file changed legitimately, you can accept the current version as the new baseline. This replaces the stored baseline hash.</p>
+        <form method="post" action="{% url 'checker:rebaseline' tracked.pk %}">
+          {% csrf_token %}
+          <div class="form-check mb-2">
+            {{ rebaseline_form.use_source_path }}
+            <label class="form-check-label" for="{{ rebaseline_form.use_source_path.id_for_label }}">{{ rebaseline_form.use_source_path.label }}</label>
+          </div>
+          <div class="form-check mb-3">
+            {{ rebaseline_form.confirm }}
+            <label class="form-check-label" for="{{ rebaseline_form.confirm.id_for_label }}">{{ rebaseline_form.confirm.label }}</label>
+            {% if rebaseline_form.confirm.errors %}<div class="text-danger small">{{ rebaseline_form.confirm.errors|striptags }}</div>{% endif %}
+          </div>
+          <button type="submit" class="btn btn-warning w-100">Set new baseline</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function() {
+    document.querySelectorAll('input[type="file"]').forEach(function(el){ el.classList.add('form-control'); });
+    document.querySelectorAll('input[type="checkbox"]').forEach(function(el){ el.classList.add('form-check-input'); });
+  })();
+</script>
+{% endblock %}

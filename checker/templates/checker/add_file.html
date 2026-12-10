@@ -1,0 +1,105 @@
+﻿{% extends "checker/base.html" %}
+
+{% block title %}Add file · File Integrity Checker{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <a href="{% url 'checker:index' %}" class="text-decoration-none">&larr; Back to dashboard</a>
+</div>
+
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header bg-white">
+        <h1 class="h5 mb-0">Add a file to track</h1>
+      </div>
+      <div class="card-body">
+        <p class="text-muted">Register a file and record its baseline hash. You can either upload a copy, point to a local file path on this machine, or enter a known hash manually.</p>
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger">
+            {% for err in form.non_field_errors %}<div>{{ err }}</div>{% endfor %}
+          </div>
+        {% endif %}
+
+        <form method="post" enctype="multipart/form-data" novalidate>
+          {% csrf_token %}
+
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.name.id_for_label }}">Display name <span class="text-danger">*</span></label>
+            {{ form.name }}
+            {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors|striptags }}</div>{% endif %}
+            <div class="form-text">A friendly name shown in the dashboard.</div>
+          </div>
+
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label" for="{{ form.algorithm.id_for_label }}">Hash algorithm</label>
+              {{ form.algorithm }}
+              {% if form.algorithm.errors %}<div class="text-danger small mt-1">{{ form.algorithm.errors|striptags }}</div>{% endif %}
+              <div class="form-text">SHA-256 is recommended for most cases.</div>
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label" for="{{ form.source_path.id_for_label }}">Source path (optional)</label>
+              {{ form.source_path }}
+              {% if form.source_path.errors %}<div class="text-danger small mt-1">{{ form.source_path.errors|striptags }}</div>{% endif %}
+              <div class="form-text">Absolute path to a file on this machine to monitor directly.</div>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.upload.id_for_label }}">Upload file (optional)</label>
+            {{ form.upload }}
+            {% if form.upload.errors %}<div class="text-danger small mt-1">{{ form.upload.errors|striptags }}</div>{% endif %}
+            <div class="form-text">The file is stored as the baseline copy. You can also upload a file later to verify against the baseline.</div>
+          </div>
+
+          <hr class="my-4">
+          <h2 class="h6">Baseline</h2>
+
+          <div class="form-check mb-3">
+            {{ form.compute_now }}
+            <label class="form-check-label" for="{{ form.compute_now.id_for_label }}">{{ form.compute_now.label }}</label>
+            <div class="form-text">{{ form.compute_now.help_text }}</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.manual_baseline_hash.id_for_label }}">{{ form.manual_baseline_hash.label }}</label>
+            {{ form.manual_baseline_hash }}
+            {% if form.manual_baseline_hash.errors %}<div class="text-danger small mt-1">{{ form.manual_baseline_hash.errors|striptags }}</div>{% endif %}
+            <div class="form-text">{{ form.manual_baseline_hash.help_text }}</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.notes.id_for_label }}">Notes (optional)</label>
+            {{ form.notes }}
+            {% if form.notes.errors %}<div class="text-danger small mt-1">{{ form.notes.errors|striptags }}</div>{% endif %}
+          </div>
+
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Add file</button>
+            <a href="{% url 'checker:index' %}" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="alert alert-info mt-3 mb-0">
+      <strong>Tip:</strong> For monitoring a file on this machine, provide its <em>source path</em>. For verifying files you receive later (e.g. downloads), <em>upload</em> the trusted original now and use "Verify by uploading a file" on the detail page.
+    </div>
+  </div>
+</div>
+
+<script>
+  // Add Bootstrap classes to Django's default widgets
+  (function() {
+    document.querySelectorAll('input[type="text"], input[type="file"], textarea, select').forEach(function(el) {
+      if (el.type === 'file') el.classList.add('form-control');
+      else if (el.tagName === 'SELECT') el.classList.add('form-select');
+      else if (el.tagName === 'TEXTAREA') el.classList.add('form-control');
+      else el.classList.add('form-control');
+    });
+    document.querySelectorAll('input[type="checkbox"]').forEach(function(el){ el.classList.add('form-check-input'); });
+  })();
+</script>
+{% endblock %}
